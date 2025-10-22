@@ -1,5 +1,6 @@
 Config = {}
 
+Config.framework = "qbx" -- "esx" / "qbx" 
 Config.CheckVersion = false -- if you want to check the active version (suggested!!)
 Config.Debug = true -- only put this on true if you know what you are doing
 Config.StandardDimension = 0 -- Put there you standard dimension
@@ -13,7 +14,6 @@ Config.LeaveCommand = 'leave' -- This command ist for leave the ffa
 Config.ShowleaveCommandNotify = true -- This is if the player get a notify how the leave command ist Config.LeaveCommand
 Config.Dist = 3.0 -- the distance to check at the point
 Config.DisableBlip = true -- put this on true if you want do disable all blips if the player is in a ffa game (beta version)
-Config.UseESX12 = false -- not recommended and not tested!!! (if you use 1.2 or lower please update your ESX Version)
 Config.UseChezza = false --Put this on true if you use  Chezza Inventory
 Config.ChezzaRessourceName = 'inventory' -- Chezza inventory ressource
 Config.UseOXInventory = false -- if you use ox_inventory put this on true
@@ -22,16 +22,29 @@ Config.UseWasabi = true -- If you use the Wasabi Ambulance script put this on tr
 
 
 Config.SendNotifyClient = function(msg) -- add your client notify
-    ESX.ShowNotification(msg)
+    if Config.framework == "esx" then 
+     ESX.ShowNotification(msg)
+    else
+     exports.qbx_core:Notify(msg, 'primary')
+    end    
 end
 
 Config.SendNotifyServer = function(source, msg) -- add your server notify
-    local xPlayer = ESX.GetPlayerFromId(source)
-    xPlayer.showNotification(msg)
+    if Config.framework == "esx" then 
+     local xPlayer = ESX.GetPlayerFromId(source)
+     xPlayer.showNotification(msg)
+    else
+     exports.qbx_core:Notify(source, msg, 'primary')
+    end 
 end
 
 Config.ShowHelpNotify = function(Text) -- add your ShowHelpNotification
-    ESX.ShowHelpNotification(Text)
+     if Config.framework == "esx" then 
+     ESX.ShowHelpNotification(Text)
+    else
+     exports.qbx_core:DrawText(Text, 'left')
+    end 
+   
 end
 
 Config.Sphere = {
@@ -63,9 +76,9 @@ Config.AfterDeath = function(data)
         end
         
         -- This Code is CLIENTSIDE, but you have source and you can create the ped if you want (PlayePedId()) the source is for execute commands like removedeathtimeout
-        ESX.TriggerServerCallback('sa_ffa:GetSource', function(src)
-            -- ExecuteCommand('removeTimeout ' ..tostring(source)) 
-        end)
+        -- ESX.TriggerServerCallback('sa_ffa:GetSource', function(src)
+        --     -- ExecuteCommand('removeTimeout ' ..tostring(source)) 
+        -- end)
 
         Wait(3000)
         NetworkSetFriendlyFireOption(true)

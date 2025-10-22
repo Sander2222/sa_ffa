@@ -75,9 +75,9 @@ if Config.Debug then
         PlayerStats.deaths = args[1]
     end)
 
-    RegisterCommand('game', function(source, args)
-        print(ESX.DumpTable(ActiveClientGame))
-    end)
+    -- RegisterCommand('game', function(source, args)
+    --     print(ESX.DumpTable(ActiveClientGame))
+    -- end)
 
     if Config.Debug then
         RegisterCommand('2', function(source, args)
@@ -129,6 +129,23 @@ CreateThread(function()
     end
 end)
 
-AddEventHandler('esx:onPlayerDeath', function(data)
-    Config.AfterDeath(data)
+-- AddEventHandler('esx:onPlayerDeath', function(data)
+--     Config.AfterDeath(data)
+-- end)
+
+AddEventHandler('gameEventTriggered', function(name, args)
+    if name == "CEventNetworkEntityDamage" then
+        local victim = args[1]
+        local attacker = args[2]
+        local isFatal = args[6] == 1
+
+        if isFatal and DoesEntityExist(victim) then
+            if IsEntityAPed(victim) and IsPedAPlayer(victim) then
+                local playerId = NetworkGetPlayerIndexFromPed(victim)
+                if playerId == PlayerId() then
+                  Config.AfterDeath(args)
+                end
+            end
+        end
+    end
 end)

@@ -14,17 +14,16 @@ function IsPlayerInFFA()
     return IsInDimension
 end
 
-if Config.UseESX12 then
-    ESX = exports["es_extended"]:getSharedObject()
-end 
-
 function LeaveFFA()
-    if IsInDimension then
-        LeaveFFA()
+    if IsInDimension or Config.Debug then
+        TriggerServerEvent('sa_ffa:LeaveGame', ActiveClientGame)
+        TriggerServerEvent('sa_ffa:SaveStats', PlayerStats)
+        IsInDimension = false
+        PlayerStats.kills = 0
+        PlayerStats.deaths = 0
         return true
-    else
-        return false
     end
+    return false
 end
 
 RegisterCommand(Config.LeaveCommand, function(source, args)
@@ -34,14 +33,6 @@ RegisterCommand(Config.LeaveCommand, function(source, args)
         Config.SendNotifyClient(Config.Local['NotInLobby'])
     end
 end)
-
-function LeaveFFA()
-    TriggerServerEvent('sa_ffa:LeaveGame', ActiveClientGame)
-    TriggerServerEvent('sa_ffa:SaveStats', PlayerStats)
-    IsInDimension = false
-    PlayerStats.kills = 0
-    PlayerStats.deaths = 0
-end
 
 RegisterNetEvent("sa_ffa:SetTime")
 AddEventHandler("sa_ffa:SetTime", function(TimeMin, TimeSec)
@@ -121,7 +112,7 @@ function Teleport(Type)
 
         RenderScriptCams(false, true, Config.CamWait, true, true)
         DoScreenFadeOut(100)
-        ESX.Game.Teleport(PlayerPedId(), RandomPoint, function()end)
+        SetEntityCoords(PlayerPedId(), RandomPoint.x, RandomPoint.y, RandomPoint.z, false, false, false, true)
         DoScreenFadeIn(100)
         FreezeEntityPosition(GetPlayerPed(), false)
         ActiveMapInfo.ActiveMapCenter = Config.Maps[ActiveClientGame.Map].MapCenter
@@ -136,7 +127,7 @@ function Teleport(Type)
     else 
         local Map = Config.Maps[ActiveClientGame.Map]
         DoScreenFadeOut(100)
-        ESX.Game.Teleport(PlayerPedId(), Map.Teleports[math.random(1, #Map.Teleports)], function()end)
+        SetEntityCoords(PlayerPedId(), teleportPoint.x, teleportPoint.y, teleportPoint.z, false, false, false, true)
         DoScreenFadeIn(100)
         DisplayRadar(true)
     end
@@ -207,7 +198,7 @@ function Loadout(Type, Modus)
             Wait(Config.CamWait)
         end
 
-        ESX.Game.Teleport(ped, vector3(Config.EnterCoords[1], Config.EnterCoords[2], Config.EnterCoords[3]), function()end)
+        SetEntityCoords(ped, Config.EnterCoords[1], Config.EnterCoords[2], Config.EnterCoords[3], false, false, false, true)
         FreezeEntityPosition(GetPlayerPed(), false)
         DisplayRadar(true)
     end

@@ -5,7 +5,8 @@ lua54 'yes'
 version '1.7.2'
 
 shared_scripts { 
-	'@es_extended/imports.lua',
+--	'@es_extended/imports.lua',
+--	'@qbx_core/modules/lib.lua', -- Not needed for QBX, uses exports instead
 	'config.lua'
 }
 
@@ -30,7 +31,8 @@ escrow_ignore {
 
 dependencies {
 	'oxmysql',
-	'es_extended'
+	'es_extended',
+	'qbx_core'
 }
 
 ui_page ('html/index.html')

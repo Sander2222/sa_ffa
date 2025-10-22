@@ -2,11 +2,78 @@ local Games = {}
 local PlayerLoadouts = {}
 local UsedDimension = Config.StandardDimension + 1
 
-if Config.UseESX12 then
-    ESX = exports["es_extended"]:getSharedObject()
+local function GetPlayerObject(serverId)
+    if Config.framework == "esx" and ESX then
+        return ESX.GetPlayerFromId(serverId)
+    elseif QBX then
+        return exports.qbx_core:GetPlayer(serverId)
+    end
+    return nil
 end
 
--- Games in die liste hinzufügen
+local function GetPlayerLoadout(playerObj)
+    if not playerObj then return {} end
+    if Config.framework == "esx" and playerObj.getLoadout then
+        local ok, res = pcall(playerObj.getLoadout, playerObj)
+        if ok then return res or {} end
+    end
+    if playerObj.PlayerData and playerObj.PlayerData.items then
+        return playerObj.PlayerData.items
+    end
+    return {}
+end
+
+local function GetPlayerIdentifier(playerObj)
+    if not playerObj then return nil end
+    if Config.framework == "esx" and playerObj.getIdentifier then
+        local ok, id = pcall(playerObj.getIdentifier, playerObj)
+        if ok then return id end
+    end
+    if playerObj.PlayerData and playerObj.PlayerData.citizenid then
+        return playerObj.PlayerData.citizenid
+    end
+    if playerObj.identifier then return playerObj.identifier end
+    return nil
+end
+
+local function GetPlayerNameForDiscord(playerObj)
+    if not playerObj then return "Unknown" end
+    if Config.framework == "esx" and playerObj.getName then
+        local ok, name = pcall(playerObj.getName, playerObj)
+        if ok then return name end
+    end
+    if playerObj.PlayerData and playerObj.PlayerData.charinfo then
+        local ci = playerObj.PlayerData.charinfo
+        return (ci.firstname or '') .. ' ' .. (ci.lastname or '')
+    end
+    if playerObj.name then return playerObj.name end
+    return "Unknown"
+end
+
+local function SafeRemoveWeapon(playerObj, weaponName)
+    if not playerObj then return end
+    if playerObj.removeWeapon then
+        pcall(playerObj.removeWeapon, playerObj, weaponName)
+    end
+end
+
+local function SafeAddWeapon(playerObj, weaponName, ammo)
+    if not playerObj then return end
+    if playerObj.addWeapon then
+        pcall(playerObj.addWeapon, playerObj, weaponName, ammo or 0)
+    end
+    if playerObj.addWeaponAmmo and ammo then
+        pcall(playerObj.addWeaponAmmo, playerObj, weaponName, ammo)
+    end
+end
+
+local function SafeAddWeaponComponent(playerObj, weaponName, comp)
+    if not playerObj then return end
+    if playerObj.addWeaponComponent then
+        pcall(playerObj.addWeaponComponent, playerObj, weaponName, comp)
+    end
+end
+
 RegisterNetEvent('sa_ffa:CreateGame')
 AddEventHandler('sa_ffa:CreateGame', function(FFAInfo)
     local _source = source
@@ -44,7 +111,6 @@ AddEventHandler('sa_ffa:CreateGame', function(FFAInfo)
             Password = NewPassword,
             FFAPlayerID = FFAPlayerIDS,
             MaxPlayer = tonumber(FFAInfo.MaxPlayer),
-            --Players muss 0 sein weil standard 0 Spieler in einer Runde sind
             Players = 0,
             PrivateGame = FFAInfo.Private or 2,
             Modus = FFAInfo.Mode,
@@ -57,8 +123,9 @@ AddEventHandler('sa_ffa:CreateGame', function(FFAInfo)
 
         table.insert(Games, NewGame)
         if FFAInfo.PreBuild ~= 1 then
-            local xPlayer = ESX.GetPlayerFromId(_source)
-            JoinGame(_source, NewGame, xPlayer.getLoadout())
+            local srcPlayerObj = GetPlayerObject(_source)
+            local loadout = GetPlayerLoadout(srcPlayerObj)
+            JoinGame(_source, NewGame, loadout)
         end
         UsedDimension = UsedDimension + 1
 
@@ -70,8 +137,8 @@ AddEventHandler('sa_ffa:CreateGame', function(FFAInfo)
         end
         
         if FFAInfo.PreBuild ~= 1 then
-            local xPlayer = ESX.GetPlayerFromId(_source)
-            SendDiscord((SvConfig.WebhookText['PlayerCreatedGame']):format( xPlayer.getName(), xPlayer.getIdentifier(), FFAInfo.Name, privat or FFAInfo.Password))
+            local srcPlayerObj = GetPlayerObject(_source)
+            SendDiscord((SvConfig.WebhookText['PlayerCreatedGame']):format( GetPlayerNameForDiscord(srcPlayerObj), GetPlayerIdentifier(srcPlayerObj) or 'unknown', FFAInfo.Name, privat or FFAInfo.Password))
             Config.SendNotifyServer(_source, (Config.Local['CreatedRoom']):format(NewGame.Name))
         end
     end
@@ -112,20 +179,21 @@ end
 
 RegisterNetEvent("sa_ffa:JoinGameServer")
 AddEventHandler("sa_ffa:JoinGameServer", function(Game)
-    local xPlayer = ESX.GetPlayerFromId(source)
+    local playerObj = GetPlayerObject(source)
 
     Config.SendNotifyServer(source, (Config.Local['GameFound']):format(Game.Name))
-    SendDiscord((SvConfig.WebhookText['PlayerJoinedRoom']):format( xPlayer.getName(), xPlayer.getIdentifier(), Game.Name))
-    JoinGame(source, Game, xPlayer.getLoadout())
+    SendDiscord((SvConfig.WebhookText['PlayerJoinedRoom']):format( GetPlayerNameForDiscord(playerObj), GetPlayerIdentifier(playerObj) or 'unknown', Game.Name))
+    JoinGame(source, Game, GetPlayerLoadout(playerObj))
 end)
 
 function JoinGame(PlayerID, GameArray, Loadout)
-    local xPlayer = ESX.GetPlayerFromId(PlayerID)
+    local playerObj = GetPlayerObject(PlayerID)
+    local identifier = GetPlayerIdentifier(playerObj) or tostring(PlayerID)
 
     if next(Loadout) == nil then
-        PlayerLoadouts[xPlayer.getIdentifier()] = {}
+        PlayerLoadouts[identifier] = {}
     else 
-        PlayerLoadouts[xPlayer.getIdentifier()] = Loadout
+        PlayerLoadouts[identifier] = Loadout
     end
 
     ChangeWeaponState(PlayerID, 'join', Loadout)
@@ -160,10 +228,8 @@ function LeaveGame(Player, GameInfo)
     SetPlayerRoutingBucket(Player, Config.StandardDimension)
     TriggerClientEvent('sa_ffa:LeaveGameClient', Player, GameInfo.Modus)
     ChangePlayerCount(Player, GameInfo, "leave")
-
-    local xPlayer = ESX.GetPlayerFromId(Player)
-
-    SendDiscord((SvConfig.WebhookText['PlayerLeavedGame']):format( xPlayer.getName(), xPlayer.getIdentifier(), GameInfo.Name))
+    local playerObj = GetPlayerObject(Player)
+    SendDiscord((SvConfig.WebhookText['PlayerLeavedGame']):format( GetPlayerNameForDiscord(playerObj), GetPlayerIdentifier(playerObj) or 'unknown', GameInfo.Name))
 end
 
 RegisterNetEvent("sa_ffa:PlayerKilled")
@@ -188,8 +254,8 @@ end)
 
 RegisterNetEvent("sa_ffa:SaveStats")
 AddEventHandler("sa_ffa:SaveStats", function(PlayerStats)
-    local xPlayer = ESX.GetPlayerFromId(source)
-    local identifier = xPlayer.getIdentifier()
+    local playerObj = GetPlayerObject(source)
+    local identifier = GetPlayerIdentifier(playerObj)
     local result = MySQL.prepare.await('SELECT * FROM ffa WHERE identifier = ?',{identifier})
 
     if result == nil then
@@ -207,29 +273,19 @@ AddEventHandler("sa_ffa:SaveStats", function(PlayerStats)
     end
 end)
 
-ESX.RegisterServerCallback('sa_ffa:GetSource', function(src, cb)
-    cb(src)
-end)
-
 function ChangeWeaponState(Player, State, Loadout)
-    local xPlayer = ESX.GetPlayerFromId(Player)
+    local playerObj = GetPlayerObject(Player)
 
     if State == 'join' then
-        -- Waffen entnehmen
         for i,v in ipairs(Loadout) do
-            xPlayer.removeWeapon(v.name)
+            SafeRemoveWeapon(playerObj, v.name)
         end
     elseif State == 'leave' then
-        --Waffen hinzufügen
         GivePlayerWeaponsBack(Player)
     end
 end
 
 function ChangePlayerCount(Player, ActiveGame, State)
-
-    --Bei join ist ActiveGame ein Array mit dem Ganzen Game 
-    --Bei leave ist ActiveGame nur der Name von dem Game deswegen wird durchgeloopt
-
     if State == "join" then
         for k ,v in ipairs(Games) do
             if v.Name == ActiveGame.Name then
@@ -262,38 +318,37 @@ function ChangePlayerCount(Player, ActiveGame, State)
 end
 
 function GivePlayerWeaponsBack(Player)
-    local xPlayer = ESX.GetPlayerFromId(Player)
+    local playerObj = nil
+    local identifier = nil
 
-    if PlayerLoadouts[xPlayer.getIdentifier()] ~= nil then
+    if type(Player) == 'table' then
+        playerObj = Player
+        identifier = GetPlayerIdentifier(playerObj)
+    else
+        playerObj = GetPlayerObject(Player)
+        identifier = GetPlayerIdentifier(playerObj) or tostring(Player)
+    end
 
-        for k, v in ipairs(PlayerLoadouts[xPlayer.getIdentifier()]) do
-
-            xPlayer.addWeapon(v.name, 0)
-            if v.ammo == nil then
-                xPlayer.addWeaponAmmo(v.name, 0)
-            else 
-                print(v.name, v.ammo)
-                xPlayer.addWeaponAmmo(v.name, v.ammo)
-            end
-
-            for e, f in pairs(v.components) do
-                xPlayer.addWeaponComponent(v.name, f)
+    if identifier and PlayerLoadouts[identifier] ~= nil then
+        for k, v in ipairs(PlayerLoadouts[identifier]) do
+            SafeAddWeapon(playerObj, v.name, v.ammo)
+            for e, f in pairs(v.components or {}) do
+                SafeAddWeaponComponent(playerObj, v.name, f)
             end
         end
-        PlayerLoadouts[xPlayer.getIdentifier()] = nil
+        PlayerLoadouts[identifier] = nil
     end
 end
 
 RegisterNetEvent('esx:playerLoaded')
 AddEventHandler('esx:playerLoaded',function(xPlayer, isNew, skin)
     Wait(5000)
-
-    GivePlayerWeaponsBack(xPlayer)
+    if type(xPlayer) == 'number' then
+        GivePlayerWeaponsBack(xPlayer)
+    else
+        GivePlayerWeaponsBack(xPlayer)
+    end
 end)
-
---- DEBUG
---- DEBUG
---- DEBUG
 
 if Config.Debug then
     RegisterCommand("check", function(source, args, rawCommand)
@@ -306,13 +361,34 @@ if Config.Debug then
     end, false)
 
     RegisterCommand("checkffa", function(source, args, rawCommand)
-        print(ESX.DumpTable(Games))
+        local function DumpTable(t, indent)
+            indent = indent or 0
+            local toprint = ''
+            local prefix = string.rep('  ', indent)
+            for k, v in pairs(t) do
+                if type(v) == 'table' then
+                    toprint = toprint .. prefix .. tostring(k) .. ':\n' .. DumpTable(v, indent + 1)
+                else
+                    toprint = toprint .. prefix .. tostring(k) .. ': ' .. tostring(v) .. '\n'
+                end
+            end
+            return toprint
+        end
+        print(DumpTable(Games))
     end, false)
 end
 
-ESX.RegisterServerCallback('sa_ffa:GetAllGames', function(source, cb)
-    cb(Games)
-end)
+if ESX and ESX.RegisterServerCallback then
+    ESX.RegisterServerCallback('sa_ffa:GetAllGames', function(source, cb)
+        cb(Games)
+    end)
+else
+    RegisterNetEvent('sa_ffa:GetAllGames')
+    AddEventHandler('sa_ffa:GetAllGames', function()
+        local _source = source
+        TriggerClientEvent('sa_ffa:GetAllGames:Response', _source, Games)
+    end)
+end
 
 function SendDiscord(message)
     local embed = {

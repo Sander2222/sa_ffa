@@ -1,62 +1,68 @@
 local AllGames = {}
+local gamesResponseListenerRegistered = false
 
-function FFAUISearch()
-    ESX.TriggerServerCallback('sa_ffa:GetAllGames', function(ActiveGames)
 
-        AllGames = ActiveGames
+if Config.framework == 'esx' then
+    if not ESX and exports and exports['es_extended'] then
+        ESX = exports['es_extended']:getSharedObject()
+    end
+end
 
-        SetNuiFocus(true, true)
-        SendNUIMessage({
-            state = 'show', 
-            type = 'search',
-            notify = Config.UseUINotify
-        })
+local function ProcessGames(ActiveGames)
+    AllGames = ActiveGames
 
-        local PlayerCount = 0
-        for k, v in ipairs(ActiveGames) do
-            PlayerCount = PlayerCount + v.Players
+    SetNuiFocus(true, true)
+    SendNUIMessage({
+        state = 'show', 
+        type = 'search',
+        notify = Config.UseUINotify
+    })
+
+    local PlayerCount = 0
+    for k, v in ipairs(ActiveGames) do
+        PlayerCount = PlayerCount + v.Players
+    end
+
+    local GameCount = 0
+    for k, v in ipairs(ActiveGames) do
+        if v.PreBuild ~= 1 then
+            GameCount = GameCount + 1
         end
+    end
 
-        local GameCount = 0
-        for k, v in ipairs(ActiveGames) do
-            if v.PreBuild ~= 1 then
-                GameCount = GameCount + 1
-            end
-        end
+    SendNUIMessage({
+        state = 'add',
+        type = 'LoadData',
+        GameCount = GameCount,
+        PlayerCount = PlayerCount
+    })
 
-        SendNUIMessage({
-            state = 'add',
-            type = 'LoadData',
-            GameCount = GameCount,
-            PlayerCount = PlayerCount
-        })
+    local CreatedGames = 0
+    for i,v in ipairs(ActiveGames) do
+        if v.PreBuild == 1 then
+            local MapName, ModusName  = GiveNamesBack(v.Modus, v.Map)
 
-        local CreatedGames = 0
-        for i,v in ipairs(ActiveGames) do
-            if v.PreBuild == 1 then
-                local MapName, ModusName  = GiveNamesBack(v.Modus, v.Map)
-
-                SendNUIMessage({
-                    state = 'add',
-                    type = 'searchprebuild',
-                    players = v.Players,
-                    maxplayers = v.MaxPlayer,
-                    map = MapName,
-                    name = v.Name,
-                    mode = ModusName
-                })
-                CreatedGames = CreatedGames + 1
-            end
-        end
-
-        if CreatedGames == #ActiveGames then
             SendNUIMessage({
                 state = 'add',
-                type = 'nogamessearch'
+                type = 'searchprebuild',
+                players = v.Players,
+                maxplayers = v.MaxPlayer,
+                map = MapName,
+                name = v.Name,
+                mode = ModusName
             })
+            CreatedGames = CreatedGames + 1
         end
+    end
 
-        if #ActiveGames > 0 then
+    if CreatedGames == #ActiveGames then
+        SendNUIMessage({
+            state = 'add',
+            type = 'nogamessearch'
+        })
+    end
+
+    if #ActiveGames > 0 then
         -- Add Games to Gamelist
         for i, v in ipairs(ActiveGames) do
             if v.PreBuild == 0 then
@@ -78,39 +84,55 @@ function FFAUISearch()
                 })
             end
         end
-        else
-            SendNUIMessage({
-                state = 'add',
-                type = 'nogamessearch'
-            })
-        end
+    else
+        SendNUIMessage({
+            state = 'add',
+            type = 'nogamessearch'
+        })
+    end
 
-        --Add Mode
-        for i, v in ipairs(Config.Modus) do
-            local title = string.gsub(v.Name, "%s", "")
-            SendNUIMessage({
-                state = "add",
-                type = "create",
-                status = "modus",
-                ModeNumber = i,
-                ModeName = v.Name,
-                Icon = v.Icon,
-                Title = title
-            })
-        end
+    --Add Mode
+    for i, v in ipairs(Config.Modus) do
+        local title = string.gsub(v.Name, "%s", "")
+        SendNUIMessage({
+            state = "add",
+            type = "create",
+            status = "modus",
+            ModeNumber = i,
+            ModeName = v.Name,
+            Icon = v.Icon,
+            Title = title
+        })
+    end
 
-        --Add Maps
-        for i, v in ipairs(Config.Maps) do
-            SendNUIMessage({
-                state = "add",
-                type = "create",
-                status = "maps",
-                MapNumber = i,
-                ModeName = v.Name,
-                MapMaxPlayer = v.MaxPlayer
-            })
+    --Add Maps
+    for i, v in ipairs(Config.Maps) do
+        SendNUIMessage({
+            state = "add",
+            type = "create",
+            status = "maps",
+            MapNumber = i,
+            ModeName = v.Name,
+            MapMaxPlayer = v.MaxPlayer
+        })
+    end
+end
+
+function FFAUISearch()
+    if Config.framework == 'esx' and ESX ~= nil then
+        ESX.TriggerServerCallback('sa_ffa:GetAllGames', function(ActiveGames)
+            ProcessGames(ActiveGames)
+        end)
+    else
+        if not gamesResponseListenerRegistered then
+            RegisterNetEvent('sa_ffa:GetAllGames:Response')
+            AddEventHandler('sa_ffa:GetAllGames:Response', function(ActiveGames)
+                ProcessGames(ActiveGames)
+            end)
+            gamesResponseListenerRegistered = true
         end
-    end)
+        TriggerServerEvent('sa_ffa:GetAllGames')
+    end
 end
 
 --search Callback
