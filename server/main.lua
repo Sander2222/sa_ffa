@@ -2,10 +2,6 @@ local Games = {}
 local PlayerLoadouts = {}
 local UsedDimension = Config.StandardDimension + 1
 
-if Config.UseESX12 then
-    ESX = exports["es_extended"]:getSharedObject()
-end
-
 -- Games in die liste hinzufügen
 RegisterNetEvent('sa_ffa:CreateGame')
 AddEventHandler('sa_ffa:CreateGame', function(FFAInfo)
@@ -57,8 +53,8 @@ AddEventHandler('sa_ffa:CreateGame', function(FFAInfo)
 
         table.insert(Games, NewGame)
         if FFAInfo.PreBuild ~= 1 then
-            local xPlayer = ESX.GetPlayerFromId(_source)
-            JoinGame(_source, NewGame, xPlayer.getLoadout())
+            local xPlayer = Framework.GetPlayer(_source)
+            JoinGame(_source, NewGame, Framework.GetLoadout(xPlayer))
         end
         UsedDimension = UsedDimension + 1
 
@@ -70,8 +66,8 @@ AddEventHandler('sa_ffa:CreateGame', function(FFAInfo)
         end
         
         if FFAInfo.PreBuild ~= 1 then
-            local xPlayer = ESX.GetPlayerFromId(_source)
-            SendDiscord((SvConfig.WebhookText['PlayerCreatedGame']):format( xPlayer.getName(), xPlayer.getIdentifier(), FFAInfo.Name, privat or FFAInfo.Password))
+            local xPlayer = Framework.GetPlayer(_source)
+            SendDiscord((SvConfig.WebhookText['PlayerCreatedGame']):format( Framework.GetName(xPlayer), Framework.GetIdentifier(xPlayer), FFAInfo.Name, privat or FFAInfo.Password))
             Config.SendNotifyServer(_source, (Config.Local['CreatedRoom']):format(NewGame.Name))
         end
     end
@@ -112,20 +108,20 @@ end
 
 RegisterNetEvent("sa_ffa:JoinGameServer")
 AddEventHandler("sa_ffa:JoinGameServer", function(Game)
-    local xPlayer = ESX.GetPlayerFromId(source)
+    local xPlayer = Framework.GetPlayer(source)
 
     Config.SendNotifyServer(source, (Config.Local['GameFound']):format(Game.Name))
-    SendDiscord((SvConfig.WebhookText['PlayerJoinedRoom']):format( xPlayer.getName(), xPlayer.getIdentifier(), Game.Name))
-    JoinGame(source, Game, xPlayer.getLoadout())
+    SendDiscord((SvConfig.WebhookText['PlayerJoinedRoom']):format( Framework.GetName(xPlayer), Framework.GetIdentifier(xPlayer), Game.Name))
+    JoinGame(source, Game, Framework.GetLoadout(xPlayer))
 end)
 
 function JoinGame(PlayerID, GameArray, Loadout)
-    local xPlayer = ESX.GetPlayerFromId(PlayerID)
+    local xPlayer = Framework.GetPlayer(PlayerID)
 
     if next(Loadout) == nil then
-        PlayerLoadouts[xPlayer.getIdentifier()] = {}
+        PlayerLoadouts[Framework.GetIdentifier(xPlayer)] = {}
     else 
-        PlayerLoadouts[xPlayer.getIdentifier()] = Loadout
+        PlayerLoadouts[Framework.GetIdentifier(xPlayer)] = Loadout
     end
 
     ChangeWeaponState(PlayerID, 'join', Loadout)
@@ -152,7 +148,7 @@ AddEventHandler('sa_ffa:Wasabi', function()
     if GetResourceState('wasabi_ambulance') == 'started' then
         exports.wasabi_ambulance:RevivePlayer(source)
     else 
-        print('The Ressource wasabi_ambulance is not on the server but you actived Config.UseWasabi')
+        print('The Resource wasabi_ambulance is not on the server but you actived Config.UseWasabi')
     end
 end)
 
@@ -161,9 +157,9 @@ function LeaveGame(Player, GameInfo)
     TriggerClientEvent('sa_ffa:LeaveGameClient', Player, GameInfo.Modus)
     ChangePlayerCount(Player, GameInfo, "leave")
 
-    local xPlayer = ESX.GetPlayerFromId(Player)
+    local xPlayer = Framework.GetPlayer(Player)
 
-    SendDiscord((SvConfig.WebhookText['PlayerLeavedGame']):format( xPlayer.getName(), xPlayer.getIdentifier(), GameInfo.Name))
+    SendDiscord((SvConfig.WebhookText['PlayerLeavedGame']):format( Framework.GetName(xPlayer), Framework.GetIdentifier(xPlayer), GameInfo.Name))
 end
 
 RegisterNetEvent("sa_ffa:PlayerKilled")
@@ -171,7 +167,8 @@ AddEventHandler("sa_ffa:PlayerKilled", function(KillData)
     local killed = source
     local killer = KillData.killerServerId
 
-    if KillData.killerServerId ~= nil then
+    -- Check if killer is valid (not nil, not 0, and player exists)
+    if killer ~= nil and killer ~= 0 and GetPlayerName(killer) ~= nil then
         TriggerClientEvent('sa_ffa:UpdatePlayerStats', killed, 'killed')
         TriggerClientEvent('sa_ffa:UpdatePlayerStats', killer, 'killer')
         if Config.NotifyForKill then
@@ -179,6 +176,7 @@ AddEventHandler("sa_ffa:PlayerKilled", function(KillData)
             Config.SendNotifyServer(killer, (Config.Local['YouKilled']):format(GetPlayerName(killed)))
         end
     else 
+        -- Suicide or invalid killer
         TriggerClientEvent('sa_ffa:UpdatePlayerStats', killed, 'killed')
         if Config.NotifyForKill then
             Config.SendNotifyServer(killed, Config.Local['KilledYourself'])
@@ -188,18 +186,28 @@ end)
 
 RegisterNetEvent("sa_ffa:SaveStats")
 AddEventHandler("sa_ffa:SaveStats", function(PlayerStats)
-    local xPlayer = ESX.GetPlayerFromId(source)
-    local identifier = xPlayer.getIdentifier()
-    local result = MySQL.prepare.await('SELECT * FROM ffa WHERE identifier = ?',{identifier})
+    local xPlayer = Framework.GetPlayer(source)
+    if not xPlayer then return end
+    
+    local identifier = Framework.GetIdentifier(xPlayer)
+    if not identifier then return end
+    
+    -- Use correct column name based on framework
+    local columnName = 'identifier'
+    if FrameworkName == 'QBCore' or FrameworkName == 'QBox' then
+        columnName = 'citizenid'
+    end
+    
+    local result = MySQL.prepare.await('SELECT * FROM ffa WHERE ' .. columnName .. ' = ?', {identifier})
 
     if result == nil then
-        MySQL.Async.execute('INSERT INTO ffa (identifier, kills, deaths) VALUES (@identifier, @kills, @deaths)', {
+        MySQL.Async.execute('INSERT INTO ffa (' .. columnName .. ', kills, deaths) VALUES (@identifier, @kills, @deaths)', {
             ['identifier'] = identifier,
             ['kills'] = PlayerStats.kills,
             ['deaths'] = PlayerStats.deaths
         })
     else 
-        MySQL.Async.execute('UPDATE ffa SET kills = @kills, deaths = @deaths WHERE identifier = @identifier', {
+        MySQL.Async.execute('UPDATE ffa SET kills = @kills, deaths = @deaths WHERE ' .. columnName .. ' = @identifier', {
             ['identifier'] = identifier,
             ['kills'] = result.kills + PlayerStats.kills,
             ['deaths'] = result.deaths + PlayerStats.deaths
@@ -207,17 +215,17 @@ AddEventHandler("sa_ffa:SaveStats", function(PlayerStats)
     end
 end)
 
-ESX.RegisterServerCallback('sa_ffa:GetSource', function(src, cb)
+Framework.RegisterCallback('sa_ffa:GetSource', function(src, cb)
     cb(src)
 end)
 
 function ChangeWeaponState(Player, State, Loadout)
-    local xPlayer = ESX.GetPlayerFromId(Player)
+    local xPlayer = Framework.GetPlayer(Player)
 
     if State == 'join' then
         -- Waffen entnehmen
         for i,v in ipairs(Loadout) do
-            xPlayer.removeWeapon(v.name)
+            Framework.RemoveWeapon(xPlayer, v.name)
         end
     elseif State == 'leave' then
         --Waffen hinzufügen
@@ -262,34 +270,41 @@ function ChangePlayerCount(Player, ActiveGame, State)
 end
 
 function GivePlayerWeaponsBack(Player)
-    local xPlayer = ESX.GetPlayerFromId(Player)
+    local xPlayer = Framework.GetPlayer(Player)
 
-    if PlayerLoadouts[xPlayer.getIdentifier()] ~= nil then
+    if PlayerLoadouts[Framework.GetIdentifier(xPlayer)] ~= nil then
 
-        for k, v in ipairs(PlayerLoadouts[xPlayer.getIdentifier()]) do
+        for k, v in ipairs(PlayerLoadouts[Framework.GetIdentifier(xPlayer)]) do
 
-            xPlayer.addWeapon(v.name, 0)
+            Framework.AddWeapon(xPlayer, v.name, 0)
             if v.ammo == nil then
-                xPlayer.addWeaponAmmo(v.name, 0)
+                Framework.AddWeaponAmmo(xPlayer, v.name, 0)
             else 
-                print(v.name, v.ammo)
-                xPlayer.addWeaponAmmo(v.name, v.ammo)
+                Framework.AddWeaponAmmo(xPlayer, v.name, v.ammo)
             end
 
             for e, f in pairs(v.components) do
-                xPlayer.addWeaponComponent(v.name, f)
+                Framework.AddWeaponComponent(xPlayer, v.name, f)
             end
         end
-        PlayerLoadouts[xPlayer.getIdentifier()] = nil
+        PlayerLoadouts[Framework.GetIdentifier(xPlayer)] = nil
     end
 end
 
-RegisterNetEvent('esx:playerLoaded')
-AddEventHandler('esx:playerLoaded',function(xPlayer, isNew, skin)
-    Wait(5000)
-
-    GivePlayerWeaponsBack(xPlayer)
-end)
+-- Handle player loaded for all frameworks
+if FrameworkName == 'ESX' then
+    RegisterNetEvent('esx:playerLoaded')
+    AddEventHandler('esx:playerLoaded',function(xPlayer, isNew, skin)
+        Wait(5000)
+        GivePlayerWeaponsBack(source)
+    end)
+elseif FrameworkName == 'QBCore' or FrameworkName == 'QBox' then
+    RegisterNetEvent('QBCore:Server:OnPlayerLoaded')
+    AddEventHandler('QBCore:Server:OnPlayerLoaded',function()
+        Wait(5000)
+        GivePlayerWeaponsBack(source)
+    end)
+end
 
 --- DEBUG
 --- DEBUG
@@ -306,12 +321,23 @@ if Config.Debug then
     end, false)
 
     RegisterCommand("checkffa", function(source, args, rawCommand)
-        print(ESX.DumpTable(Games))
+        print(json.encode(Games, {indent = true}))
     end, false)
 end
 
-ESX.RegisterServerCallback('sa_ffa:GetAllGames', function(source, cb)
-    cb(Games)
+CreateThread(function()
+    -- Wait for framework to be ready
+    while not FrameworkName do
+        Wait(100)
+    end
+    print("^2[DEBUG SERVER] Registering callback for framework: " .. FrameworkName .. "^7")
+    
+    Framework.RegisterCallback('sa_ffa:GetAllGames', function(source, cb)
+        print("^2[DEBUG SERVER] GetAllGames callback triggered, Games count: " .. #Games .. "^7")
+        cb(Games)
+    end)
+    
+    print("^2[DEBUG SERVER] Callback registered successfully^7")
 end)
 
 function SendDiscord(message)
@@ -373,7 +399,12 @@ CreateThread(function()
                     message = '**' .. Config.Local['FFATop'] .. ' ' .. SvConfig.SendDiscordScoreboardLimit ..'**\n\n'
                 end
 
-                local result = MySQL.query.await('SELECT ffa.kills, ffa.deaths, users.firstname, users.lastname  FROM ffa INNER JOIN users ON ffa.identifier = users.identifier ORDER BY ffa.kills DESC LIMIT ' ..tostring(SvConfig.SendDiscordScoreboardLimit), {})
+                local result
+                if FrameworkName == 'ESX' then
+                    result = MySQL.query.await('SELECT ffa.kills, ffa.deaths, users.firstname, users.lastname FROM ffa INNER JOIN users ON ffa.identifier = users.identifier ORDER BY ffa.kills DESC LIMIT ' ..tostring(SvConfig.SendDiscordScoreboardLimit), {})
+                elseif FrameworkName == 'QBCore' or FrameworkName == 'QBox' then
+                    result = MySQL.query.await('SELECT ffa.kills, ffa.deaths, JSON_UNQUOTE(JSON_EXTRACT(players.charinfo, "$.firstname")) as firstname, JSON_UNQUOTE(JSON_EXTRACT(players.charinfo, "$.lastname")) as lastname FROM ffa INNER JOIN players ON ffa.identifier = players.citizenid ORDER BY ffa.kills DESC LIMIT ' ..tostring(SvConfig.SendDiscordScoreboardLimit), {})
+                end
                 if result and result ~= {} then
                     for i = 1, #result do
                         local row = result[i]

@@ -1,5 +1,10 @@
 CreateThread(function()
     if Config.NPC.active then
+        -- Wait for framework to be ready
+        while not FrameworkName do
+            Wait(100)
+        end
+          
         RequestModel(GetHashKey(Config.NPC.model))
         while not HasModelLoaded(GetHashKey(Config.NPC.model)) do
             Wait(15)
@@ -10,6 +15,19 @@ CreateThread(function()
         FreezeEntityPosition(ped, true)
         SetEntityInvincible(ped, true)
         SetBlockingOfNonTemporaryEvents(ped, true)
+
+        exports.ox_target:addModel(Config.NPC.model, {
+            {
+                distance = 2,
+                onSelect = function()
+                    print("^2[DEBUG] ox_target triggered, calling FFAUISearch()^7")
+                    FFAUISearch()
+                end,
+                icon = "fa-solid fa-skull",
+                label = 'Open deathmatch',
+            },
+        })
+    
     end
 
     if Config.Blip.active then
@@ -25,22 +43,7 @@ CreateThread(function()
     end
 end)
 
-CreateThread(function()
-    while true do
-        Wait(1)
 
-        local dist = #(GetEntityCoords(PlayerPedId()) - vector3(Config.EnterCoords[1], Config.EnterCoords[2], Config.EnterCoords[3]))
-
-        if dist <= Config.Dist then
-            Config.ShowHelpNotify(Config.Local['PressE'])
-            if IsControlJustReleased(0, 38) then
-                FFAUISearch()
-            end 
-        else 
-            Wait(1000)
-        end
-    end
-end)
 
 CreateThread(function()
     while Config.Sphere.Active do
@@ -76,13 +79,14 @@ if Config.Debug then
     end)
 
     RegisterCommand('game', function(source, args)
-        print(ESX.DumpTable(ActiveClientGame))
+        print(json.encode(ActiveClientGame, {indent = true}))
     end)
 
     if Config.Debug then
         RegisterCommand('2', function(source, args)
             FFAUISearch()
         end)
+        Wait(1)
     end
 end
 
@@ -129,6 +133,21 @@ CreateThread(function()
     end
 end)
 
-AddEventHandler('esx:onPlayerDeath', function(data)
-    Config.AfterDeath(data)
-end)
+if FrameworkName == 'ESX' then
+    AddEventHandler('esx:onPlayerDeath', function(data)
+        Config.AfterDeath(data)
+    end)
+elseif FrameworkName == 'QBCore' or FrameworkName == 'QBox' then
+    AddEventHandler('gameEventTriggered', function(name, args)
+        if name == 'CEventNetworkEntityDamage' then
+            local victim = args[1]
+            local attacker = args[2]
+            if victim == PlayerPedId() and IsEntityDead(victim) then
+                local data = {
+                    killerServerId = GetPlayerServerId(NetworkGetPlayerIndexFromPed(attacker))
+                }
+                Config.AfterDeath(data)
+            end
+        end
+    end)
+end

@@ -3,9 +3,11 @@ var MaxPlayerMap
 var CurrentModus
 var CurrentWindow
 var UseUINotify
+var IsUIOpen = false
 let PasswordState = true // true hießt Passwort (privat) und false kein Passwort (öffentlich)
 
 document.addEventListener("DOMContentLoaded", () => {
+  // [DEBUG NUI] DOM Content Loaded
   ClearCreateInputs()
   $(".ffa-scoreboard").hide();
   $('.ffa-create').hide();
@@ -40,14 +42,22 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 function ClearCreateInputs() {
+  // [DEBUG NUI] ClearCreateInputs() called
   document.getElementById("FFA-Name").value = "";
   document.getElementById("FFA-Password").value = "";
   document.getElementById("FFA-MaxPlayer").value = "";
   document.getElementById("FFA-Name").value = "";
   document.getElementById("FFA-Timer").value = "";
 
-
+  // Clear game lists
   $('.liste-prebuild').empty();
+  $('.liste-privat').empty();
+  $('.liste-öffentlich').empty();
+  
+  // Clear mode/map menus to prevent duplicates when reopening
+  $('.mode-menu').empty();
+  $('.map-menu').empty();
+  
   $("#btn-change-map").css("color", "rgba(255,255,255,0.3)");
   $("#btn-change-mode").css("color", "rgba(255,255,255,0.3)");
   document.getElementById("btn-change-mode").innerText = JSConfig.Locals.ChooseMode;
@@ -59,10 +69,13 @@ function ClearCreateInputs() {
 
 window.addEventListener("message", async function (event) {
   var item = event.data;
+  // [DEBUG NUI] Received message
 
   if (item.state === "show") {
+    IsUIOpen = true;
     ClearCreateInputs();
     if (item.type === "search") {
+      // [DEBUG NUI] Opening search window
       UseUINotify = item.notify;
       Change_Window("list");
       $(".switcher").fadeIn();
@@ -79,8 +92,10 @@ window.addEventListener("message", async function (event) {
   } else if (item.state === "add") {
     if (item.type === "create") {
       if (item.status === "modus") { 
+        // [DEBUG NUI] Adding mode
         AddMode(item.ModeNumber, item.ModeName, item.Icon, item.Title);
       } else if (item.status === "maps") {
+        // [DEBUG NUI] Adding map
         AddMap(item.MapNumber, item.ModeName, item.MapMaxPlayer);
       }
     } else if (item.type === "search") {
@@ -105,8 +120,13 @@ window.addEventListener("message", async function (event) {
       document.getElementById("ffa-ingame-players").textContent = '∞'
     }
   } else if (item.state === "close") {
+    // [DEBUG NUI] Closing UI
+    IsUIOpen = false;
     $("body").hide();
     $(".switcher").fadeOut();
+    $(".ffa-liste").hide();
+    $(".ffa-create").hide();
+    $(".ffa-scoreboard").hide();
   }
 });
 
@@ -158,6 +178,7 @@ function AddMode(Number, Name, Icon, Title) {
   <i class="${Icon}"></i>
   <span>${Name}</span>
 </div>`);
+  // [DEBUG NUI] Mode added
 }
 
 function setmode(mode, name) {
@@ -174,6 +195,7 @@ function AddMap(Number, Name, MaxPlayer) {
       <span>${Name}</span>
   </div>
 `);
+  // [DEBUG NUI] Map added
 }
 
 function AddFFA(Name, Password, Players, MaxPlayers, Map, Mode, PreBuild) {
@@ -263,8 +285,26 @@ function JoinSearchedMatch(Name) {
 }
 
 function Close() {
-  ClearMapsModus();
-  $.post("https://sa_ffa/exit", JSON.stringify({}));
+  if (!IsUIOpen) {
+    // [DEBUG NUI] UI already closed, ignoring
+    return;
+  }
+  IsUIOpen = false;
+  
+  try {
+    // Clear game lists but keep modes/maps for next time
+    ClearMapsModus();
+    // [DEBUG NUI] Sending exit message to Lua
+    $.post("https://sa_ffa/exit", JSON.stringify({}), function(response) {
+      // [DEBUG NUI] Exit callback response
+    }).fail(function(error) {
+      console.error("[DEBUG NUI] Exit callback failed:", error);
+    });
+  } catch (error) {
+    console.error("[DEBUG NUI] Error in Close():", error);
+    // Try to close anyway
+    $.post("https://sa_ffa/exit", JSON.stringify({}));
+  }
 }
 
 function hasSpecialChars(str) {
@@ -377,9 +417,16 @@ async function notify(title, message, type) {
 }
 
 function ClearMapsModus() {
-  $(".liste").empty();
-  $(".map-menu").empty();
-  $(".mode-menu").empty();
+  try {
+    $(".liste").empty();
+    $('.liste-prebuild').empty();
+    $('.liste-privat').empty();
+    $('.liste-öffentlich').empty();
+    // [DEBUG NUI] ClearMapsModus() completed successfully
+  } catch (error) {
+    console.error("[DEBUG NUI] Error in ClearMapsModus():", error);
+  }
+  // DO NOT clear mode-menu and map-menu when closing - they should persist
 }
 
 let mode = "Gambio";
@@ -621,7 +668,7 @@ async function wait(time) {
 }
 
 function log(msg) {
-  console.log(msg);
+  // log helper disabled in production
 }
 
 function Change_Window(window) {
@@ -635,6 +682,7 @@ function Change_Window(window) {
       $(".ffa-liste").fadeIn();
       break;
     case "create":
+      // [DEBUG NUI] Showing create window
       $(".ffa-liste").fadeOut();
       $(".ffa-create").fadeIn();
       break;
