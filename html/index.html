@@ -215,4 +215,18 @@
 
     </div>
   </body>
+  <script>
+
+ document.addEventListener('keydown', function (event) {
+    if (event.key === "Escape") {
+       fetch("https://sa_ffa/exit", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json; charset=UTF-8',
+            },
+            body: JSON.stringify({})
+        });
+    }
+});
+</script>
 </html>
