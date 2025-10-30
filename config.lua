@@ -20,18 +20,16 @@ Config.UseOXInventory = false -- if you use ox_inventory put this on true
 Config.DisableRadar = true -- Put this on true if you want do disable the minimap while the player is in a game
 Config.UseWasabi = true -- If you use the Wasabi Ambulance script put this on true
 
-
 Config.SendNotifyClient = function(msg) -- add your client notify
-    ESX.ShowNotification(msg)
+    Framework.ShowNotification(msg)
 end
 
 Config.SendNotifyServer = function(source, msg) -- add your server notify
-    local xPlayer = ESX.GetPlayerFromId(source)
-    xPlayer.showNotification(msg)
+    Framework.ShowNotification(source, msg)
 end
 
 Config.ShowHelpNotify = function(Text) -- add your ShowHelpNotification
-    ESX.ShowHelpNotification(Text)
+    Framework.ShowHelpNotification(Text)
 end
 
 Config.Sphere = {
@@ -47,7 +45,11 @@ Config.AfterDeath = function(data)
         Wait(1000)
         TriggerServerEvent('sa_ffa:PlayerKilled', data)
         if not Config.UseWasabi then
-            TriggerEvent('esx_ambulancejob:revive')
+            if FrameworkName == 'ESX' then
+                TriggerEvent('esx_ambulancejob:revive')
+            elseif FrameworkName == 'QBCore' or FrameworkName == 'QBox' then
+                TriggerEvent('hospital:client:Revive')
+            end
         else
             TriggerServerEvent('sa_ffa:Wasabi')
         end
@@ -63,7 +65,7 @@ Config.AfterDeath = function(data)
         end
         
         -- This Code is CLIENTSIDE, but you have source and you can create the ped if you want (PlayePedId()) the source is for execute commands like removedeathtimeout
-        ESX.TriggerServerCallback('sa_ffa:GetSource', function(src)
+        Framework.TriggerCallback('sa_ffa:GetSource', function(src)
             -- ExecuteCommand('removeTimeout ' ..tostring(source)) 
         end)
 

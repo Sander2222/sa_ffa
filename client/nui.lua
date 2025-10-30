@@ -1,17 +1,14 @@
 local AllGames = {}
 
 function FFAUISearch()
-    ESX.TriggerServerCallback('sa_ffa:GetAllGames', function(ActiveGames)
-
+    Framework.TriggerCallback('sa_ffa:GetAllGames', function(ActiveGames)
         AllGames = ActiveGames
-
         SetNuiFocus(true, true)
         SendNUIMessage({
             state = 'show', 
             type = 'search',
             notify = Config.UseUINotify
         })
-
         local PlayerCount = 0
         for k, v in ipairs(ActiveGames) do
             PlayerCount = PlayerCount + v.Players
@@ -121,14 +118,18 @@ RegisterNUICallback('JoinSearchedMatch', function(data, cb)
             AllGames = {}
         end
     end
+    cb('ok')
 end)
 
 --Exit
 RegisterNUICallback('exit', function(data, cb)
-    SetNuiFocus(false, false)
     SendNUIMessage({
         state = 'close'
     })
+    Wait(50)
+    SetNuiFocus(false, false)
+    print("^2[DEBUG] NUI focus cleared^7")
+    cb('ok')
 end)
 
 RegisterNUICallback('JoinPreBuild', function(data, cb)
@@ -138,6 +139,7 @@ RegisterNUICallback('JoinPreBuild', function(data, cb)
             AllGames = {}
         end
     end
+    cb('ok')
 end)
 
 function UpdateTimerUI(timemin, timesec)
@@ -158,6 +160,7 @@ end
 
 RegisterNUICallback('notify', function(data, cb)
     Config.SendNotifyClient(data.Message)
+    cb('ok')
 end)
 
 RegisterNUICallback('CreateGame', function(data, cb)
@@ -171,6 +174,7 @@ RegisterNUICallback('CreateGame', function(data, cb)
     else
         Config.SendNotifyClient(Config.Local['AlreadyInLobby'])
     end
+    cb('ok')
 end)
 
 function UpdateKDA(Death, Kill, Name)

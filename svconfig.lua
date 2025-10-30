@@ -5,13 +5,13 @@ SvConfig.SendDiscordStats = true -- If you want to send a Discord message with t
 SvConfig.SendDiscordScoreboardLimit = 10 -- Set how much player should be listed in the Message
 
 -- This Webhook is where the logs get send
-SvConfig.WebhookLogs = 'https://canary.discord.com/api/webhooks/1001453843227361350/sbbCM02f6Yl0lOrtVmlchPDYEd_EwIPJwVpkZeJJRHVncyX-pH2cYQUmrO81cUc_mLNW' -- URL
+SvConfig.WebhookLogs = '' -- URL
 SvConfig.WebhookNameLogs = 'FFA' -- Header
 SvConfig.WebhookColor = 134 -- https://birdie0.github.io/discord-webhooks-guide/structure/embed/color.html
 SvConfig.WebhookFooter = 'sa_ffa' -- the footer
 
 -- This Webhook is where the Scorenboard get send
-SvConfig.WebhookScoreboard = 'https://canary.discord.com/api/webhooks/1001453843227361350/sbbCM02f6Yl0lOrtVmlchPDYEd_EwIPJwVpkZeJJRHVncyX-pH2cYQUmrO81cUc_mLNW' --URL
+SvConfig.WebhookScoreboard = '' --URL
 SvConfig.WebhookNameLogsScoreboard = 'FFA Scoreboard'  -- Header
 
 -- Webhook locals

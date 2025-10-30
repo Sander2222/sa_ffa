@@ -7,7 +7,7 @@
 
 :root {
   --main: var(--backup);
-  --backup: #006eff;
+  --backup: #ff0000;
 }
 
 @font-face {
@@ -444,7 +444,7 @@ nav a:hover {
 }
 
 .ffa-create .create:hover {
-  background: #005acf;
+  background: #cf0000;
   letter-spacing: 2px;
 }
 
@@ -694,7 +694,7 @@ nav a:hover {
 }
 
 .ffa-liste .switch .Privat.active {
-  background: #2c80ef;
+  background: #ef2c2c;
   *border: 3px solid var(--main);
 }
 
@@ -720,7 +720,7 @@ nav a:hover {
 }
 
 .ffa-liste .switch .Öffentlich.active {
-  background: #2c80ef;
+  background: #ef2c2c;
   *border: 3px solid var(--main);
 }
 
@@ -902,7 +902,7 @@ nav a:hover {
 }
 
 .liste-privat .ffa:hover {
-  border: 1px solid rgb(35, 159, 241);
+  border: 1px solid rgb(241, 35, 35);
 }
 
 .liste-privat .ffa:hover::before {
@@ -921,7 +921,7 @@ nav a:hover {
   bottom: 0;
   left: 0;
 
-  background: #005acf;
+  background: #cf0000;
   filter: blur(100px);
 
   z-index: -1;
@@ -1137,7 +1137,7 @@ nav a:hover {
 }
 
 .liste-privat .ffa .join:hover {
-  background: #005acf;
+  background: #cf0000;
 }
 
 
@@ -1150,8 +1150,8 @@ nav a:hover {
 
   width: 92%;
 
-  min-height: 30vmin;
-  max-height: 30vmin;
+  min-height: 40vmin;
+  max-height: 40vmin;
   padding: 1.3vh 0.2vw;
 
   border-bottom: 2px solid rgba(255, 255, 255, 0.8);
@@ -1194,7 +1194,7 @@ nav a:hover {
 }
 
 .liste-prebuild .ffa:hover {
-  border: 1px solid rgb(35, 159, 241);
+  border: 1px solid rgb(241, 35, 35);
 }
 
 .liste-prebuild .ffa:hover::before {
@@ -1213,7 +1213,7 @@ nav a:hover {
   bottom: 0;
   left: 0;
 
-  background: #005acf;
+  background: #cf0000;
   filter: blur(100px);
 
   z-index: -1;
@@ -1322,7 +1322,7 @@ nav a:hover {
 }
 
 .liste-prebuild .ffa .join:hover {
-  background: #005acf;
+  background: #cf0000;
 }
 
 
@@ -1374,7 +1374,7 @@ nav a:hover {
 }
 
 .liste-öffentlich .ffa:hover {
-  border: 1px solid rgb(35, 159, 241);
+  border: 1px solid rgb(241, 35, 35);
 }
 
 .liste-öffentlich .ffa:hover::before {
@@ -1393,7 +1393,7 @@ nav a:hover {
   bottom: 0;
   left: 0;
 
-  background: #005acf;
+  background: #cf0000;
   filter: blur(100px);
 
   z-index: -1;
@@ -1531,7 +1531,7 @@ nav a:hover {
 }
 
 .liste-öffentlich .ffa .join:hover {
-  background: #005acf;
+  background: #cf0000;
 }
 
 .liste-öffentlich {

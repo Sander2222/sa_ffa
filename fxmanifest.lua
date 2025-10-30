@@ -2,20 +2,21 @@ fx_version 'adamant'
 game 'gta5'
 
 lua54 'yes'
-version '1.7.2'
+version '1.7.3'
 
 shared_scripts { 
-	'@es_extended/imports.lua',
 	'config.lua'
 }
 
 server_scripts {
 	'@oxmysql/lib/MySQL.lua',
+	'bridge/server.lua',
 	'server/main.lua',
 	'svconfig.lua'
 }
 
 client_scripts {
+	'bridge/client.lua',
 	'client/main.lua',
 	'client/nui.lua',
 	'client/other.lua'
@@ -25,12 +26,13 @@ escrow_ignore {
 	'config.lua',
 	'svconfig.lua',
 	'fxmanifest.lua',
-	'config.js'
+	'config.js',
+	'bridge/server.lua',
+	'bridge/client.lua'
 }
 
 dependencies {
-	'oxmysql',
-	'es_extended'
+	'oxmysql'
 }
 
 ui_page ('html/index.html')
